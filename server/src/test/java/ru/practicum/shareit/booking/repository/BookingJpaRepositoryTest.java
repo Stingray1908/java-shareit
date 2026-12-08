@@ -590,6 +590,4 @@ class BookingJpaRepositoryTest {
                 "Бронь с Id: " + nonExistentId + " не существует"
         );
     }
-
-
 }
