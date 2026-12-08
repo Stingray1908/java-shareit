@@ -53,7 +53,6 @@ public class BookingJpaService implements BookingService {
         return toSendDto(bookingRepository.save(booking));
     }
 
-    @Transactional(readOnly = true)
     private void validateBooking(BookingReqDto dto, Long bookerId, Item item) {
         if (Objects.equals(item.getOwner().getId(), bookerId))
             throw new IllegalArgumentException("Пользователь не может бронировать свои вещи");
@@ -75,9 +74,6 @@ public class BookingJpaService implements BookingService {
 
         if (start.equals(end))
             throw new IllegalArgumentException("Время начала и окончания брони не может совпадать");
-
-        /*if (start.isBefore(LocalDateTime.now()))
-            throw new IllegalArgumentException("Время начала должно быть в будущем");*/
     }
 
     @Override
@@ -85,7 +81,6 @@ public class BookingJpaService implements BookingService {
     public BookingSendDto approveOrRejectBooking(Long bookingId, boolean approved, Long userId) {
         Booking booking = bookingRepository.findByIdWithAssociations(bookingId)
                 .orElseThrow(() -> new NoSuchElementException("Бронь с Id: " + bookingId + " не найдена"));
-
 
         Long itemOwnerId = booking.getItem().getOwner().getId();
         if (!Objects.equals(itemOwnerId, userId)) {
@@ -99,16 +94,10 @@ public class BookingJpaService implements BookingService {
                             booking.getStatus().name()));
         }
 
-        BookingStatus newStatus = approved ? BookingStatus.APPROVED : BookingStatus.REJECTED;
-        booking.setStatus(newStatus);
-        booking = bookingRepository.saveAndFlush(booking); // flush гарантирует запись в БД
-
-        // Явная перезагрузка сущности для получения актуальных данных
-        booking = bookingRepository.findByIdWithAssociations(bookingId).orElse(booking);
+        booking.setStatus(approved ? BookingStatus.APPROVED : BookingStatus.REJECTED);
 
         return toSendDto(booking);
     }
-
 
     @Override
     @Transactional(readOnly = true)
@@ -150,12 +139,10 @@ public class BookingJpaService implements BookingService {
         return toListSendDto(bookings);
     }
 
-    @Transactional(readOnly = true)
     private void sortBookingsDescending(List<Booking> bookings) {
         bookings.sort((b1, b2) -> b2.getStart().compareTo(b1.getStart()));
     }
 
-    @Transactional(readOnly = true)
     private BookingState parseBookingState(String state) {
         try {
             return BookingState.valueOf(state.toUpperCase());
