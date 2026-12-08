@@ -31,7 +31,7 @@ public class RequestJpaService implements RequestService {
     private final UserService userJPAService;
 
     private final RequestMapper requestMapper;
-    private final UserMapper userMapper = new UserMapper();
+    private final UserMapper userMapper;
 
     @Override
     @Transactional
@@ -119,13 +119,10 @@ public class RequestJpaService implements RequestService {
         requestJpaRepo.deleteById(requestId);
     }
 
-    @Transactional(readOnly = true)
     private User findUserOrThrow(Long userId) {
         return userJPAService.getByIdOrThrowInternal(userId);
     }
 
-    @SuppressWarnings("checkstyle:LineLength")
-    @Transactional(readOnly = true)
     private void validateRequestAccessOrThrow(ItemRequest existingRequest, Long requestorId) {
         Long actualRequesterId = existingRequest.getRequester().getId();
 
@@ -137,14 +134,12 @@ public class RequestJpaService implements RequestService {
         }
     }
 
-    @Transactional(readOnly = true)
     private ItemRequestSendDTO toSendDto(ItemRequest request) {
         ItemRequestSendDTO dto = requestMapper.toSendDto(request);
         dto.setRequester(userMapper.toSendDto(request.getRequester()));
         return dto;
     }
 
-    @Transactional(readOnly = true)
     private List<ItemRequestSendDTO> toListSendDto(Collection<ItemRequest> requests) {
         return requests.stream()
                 .map(this::toSendDto)
