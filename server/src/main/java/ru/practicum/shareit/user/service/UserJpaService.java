@@ -80,7 +80,6 @@ public class UserJpaService implements UserService {
         jpaRepository.deleteById(id);
     }
 
-    @Transactional(readOnly = true)
     private void isNotEmailExistOrThrow(String email) {
         if (jpaRepository.existsByEmail(email)) {
             throw new ConflictException("Пользователь с email: " + email + " уже существует");

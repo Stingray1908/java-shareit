@@ -9,22 +9,19 @@ import java.util.List;
 
 /**
  * Репозиторий для работы с сущностями Item (вещи) в системе ShareIt.
- * Предоставляет методы для поиска, фильтрации и получения расширенной информации о вещах,
- * включая данные о бронированиях и комментариях.
  *
  * <p>Основные сценарии использования:</p>
  * <ul>
- *   <li>Поиск вещей по запросу пользователя</li>
+ *   <li>Поиск вещей, привязанных к запросу (ItemRequest)</li>
  *   <li>Поиск доступных вещей по текстовому запросу</li>
- *   <li>Получение информации о вещах владельца с данными о ближайших/последних бронированиях</li>
- *   <li>Загрузка вещей с прикреплёнными комментариями</li>
+ *   <li>Загрузка вещи с датами бронирований и комментариями</li>
+ *   <li>Загрузка вещей владельца с датами бронирований</li>
  * </ul>
  */
 public interface ItemJpaRepository extends JpaRepository<Item, Long> {
 
     /**
      * Находит все вещи, связанные с определённым запросом (ItemRequest).
-     * Используется для отображения предложений по запросу пользователя.
      *
      * @param id идентификатор запроса (ItemRequest)
      * @return список вещей, привязанных к запросу
@@ -46,62 +43,23 @@ public interface ItemJpaRepository extends JpaRepository<Item, Long> {
     List<Item> searchItems(@Param("text") String text);
 
     /**
-     * Получает вещь по ID вместе с информацией о датах ближайшего и последнего бронирования.
+     * Получает вещь по ID с датами ближайшего и последнего бронирования и комментариями.
      * Возвращает массив объектов, где:
      * <ul>
      *   <li>[0] — сущность Item</li>
-     *   <li>[1] — LocalDateTime последнего бронирования (MAX(end) до текущего момента)</li>
-     *   <li>[2] — LocalDateTime следующего бронирования (MIN(start) после текущего момента)</li>
+     *   <li>[1] — дата последнего бронирования (MAX(end) до текущего момента)</li>
+     *   <li>[2] — дата следующего бронирования (MIN(start) после текущего момента)</li>
      * </ul>
+     * Комментарии загружаются через LEFT JOIN FETCH (защита от N+1).
      * Учитываются только бронирования со статусами из параметра statuses.
      *
      * @param itemId   идентификатор вещи
-     * @param statuses список статусов бронирований для учёта (например, 'APPROVED', 'COMPLETED')
-     * @return список массивов объектов с информацией о вещи и датах бронирований (может быть пустым)
-     */
-    @Query("SELECT i, " +
-            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses) AS lastBooking, " +
-            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) AS nextBooking " +
-            "FROM Item i " +
-            "WHERE i.id = :itemId")
-    List<Object[]> findItemWithBookingDatesById(@Param("itemId") Long itemId,
-                                                @Param("statuses") List<String> statuses);
-
-    /**
-     * Получает все вещи владельца с информацией о датах ближайшего и последнего бронирования для каждой вещи.
-     * Аналогичен findItemWithBookingDatesById, но для всех вещей владельца.
-     * Результаты сортируются по ID вещи (возрастание).
-     *
-     * @param ownerId  идентификатор владельца вещей
      * @param statuses список статусов бронирований для учёта
-     * @return список массивов объектов с информацией о вещах и датах их бронирований
+     * @return список массивов объектов (может быть пустым)
      */
     @Query("SELECT i, " +
-            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses) AS lastBooking, " +
-            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) AS nextBooking " +
-            "FROM Item i " +
-            "WHERE i.owner.id = :ownerId " +
-            "ORDER BY i.id")
-    List<Object[]> findItemsWithBookingDatesByOwnerId(@Param("ownerId") Long ownerId,
-                                                      @Param("statuses") List<String> statuses);
-
-    /**
-     * Находит все вещи владельца с загруженными комментариями (comments).
-     * Использует LEFT JOIN FETCH для предотвращения проблемы N+1 при загрузке комментариев.
-     * Результаты сортируются по ID вещи (возрастание).
-     *
-     * @param ownerId идентификатор владельца вещей
-     * @return список вещей владельца с загруженными коллекциями комментариев
-     */
-    @Query("SELECT DISTINCT i FROM Item i " +
-            "LEFT JOIN FETCH i.comments c " +
-            "WHERE i.owner.id = :ownerId " +
-            "ORDER BY i.id")
-    List<Item> findItemsWithCommentsByOwnerId(@Param("ownerId") Long ownerId);
-
-    @Query("SELECT i, " +
-            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses) AS lastBooking, " +
-            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) AS nextBooking " +
+            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses), " +
+            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) " +
             "FROM Item i " +
             "LEFT JOIN FETCH i.comments c " +
             "WHERE i.id = :itemId")
@@ -109,37 +67,18 @@ public interface ItemJpaRepository extends JpaRepository<Item, Long> {
             @Param("itemId") Long itemId,
             @Param("statuses") List<String> statuses);
 
-    @Query("SELECT i, " +
-            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses) AS lastBooking, " +
-            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) AS nextBooking " +
-            "FROM Item i " +
-            "LEFT JOIN FETCH i.comments c " +
-            "WHERE i.owner.id = :ownerId " +
-            "ORDER BY i.id")
-    List<Object[]> findItemsWithBookingDatesAndCommentsByOwnerId(
-            @Param("ownerId") Long ownerId,
-            @Param("statuses") List<String> statuses);
-
     /**
-     * Получает вещь по ID без комментариев, но с датами бронирований.
-     * Используется для сценариев, где комментарии не требуются.
+     * Получает вещи владельца с датами ближайшего и последнего бронирования для каждой вещи.
+     * Формат результата аналогичен findItemWithBookingDatesAndCommentsById, но без комментариев.
+     * Результаты сортируются по ID вещи (возрастание).
+     *
+     * @param ownerId  идентификатор владельца вещей
+     * @param statuses список статусов бронирований для учёта
+     * @return список массивов объектов с вещами и датами их бронирований
      */
     @Query("SELECT i, " +
-            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses) AS lastBooking, " +
-            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) AS nextBooking " +
-            "FROM Item i " +
-            "WHERE i.id = :itemId")
-    List<Object[]> findItemWithBookingDatesOnlyById(
-            @Param("itemId") Long itemId,
-            @Param("statuses") List<String> statuses);
-
-    /**
-     * Получает вещи владельца без комментариев, но с датами бронирований.
-     * Используется для списков вещей, где комментарии не нужны.
-     */
-    @Query("SELECT i, " +
-            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses) AS lastBooking, " +
-            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) AS nextBooking " +
+            "(SELECT MAX(b1.end) FROM Booking b1 WHERE b1.item = i AND b1.end < CURRENT_TIMESTAMP AND b1.status IN :statuses), " +
+            "(SELECT MIN(b2.start) FROM Booking b2 WHERE b2.item = i AND b2.start > CURRENT_TIMESTAMP AND b2.status IN :statuses) " +
             "FROM Item i " +
             "WHERE i.owner.id = :ownerId " +
             "ORDER BY i.id")
@@ -147,4 +86,3 @@ public interface ItemJpaRepository extends JpaRepository<Item, Long> {
             @Param("ownerId") Long ownerId,
             @Param("statuses") List<String> statuses);
 }
-

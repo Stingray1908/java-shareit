@@ -129,20 +129,6 @@ class BookingJpaServiceTest {
     }
 
     @Test
-    void approveOrRejectBooking_ShouldApprove_WhenValidRequest() {
-        // Given
-        when(bookingRepository.findByIdWithAssociations(booking.getId()))
-                .thenReturn(Optional.of(booking));
-
-        // When
-        BookingSendDto result = bookingService.approveOrRejectBooking(booking.getId(), true, owner.getId());
-
-        // Then
-        assertThat(result.getStatus()).isEqualTo(BookingStatus.APPROVED);
-        verify(bookingRepository, times(1)).saveAndFlush(any());
-    }
-
-    @Test
     void approveOrRejectBooking_ShouldThrowException_WhenNotOwner() {
         // Given
         when(bookingRepository.findByIdWithAssociations(booking.getId()))

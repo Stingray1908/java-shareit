@@ -109,7 +109,6 @@ public class ItemJPAService implements ItemService {
     /**
      * Проверяет, брал ли пользователь вещь в аренду (хотя бы одно завершённое бронирование в прошлом)
      */
-    @Transactional(readOnly = true)
     private boolean hasUserBookedItem(Long userId, Long itemId) {
         LocalDateTime now = LocalDateTime.now();
 
@@ -167,8 +166,6 @@ public class ItemJPAService implements ItemService {
         return dto;
     }
 
-    // Упрощённая версия для случаев без дат и комментариев
-    @Transactional(readOnly = true)
     private ItemSendDTO toSendDTO(Item item) {
         Object[] result = new Object[]{item};
         return toSendDTO(result, false, false);
@@ -184,7 +181,6 @@ public class ItemJPAService implements ItemService {
         }
     }
 
-    @Transactional
     private void updateItemFields(Item existingItem, ItemReqDTO dto) {
         boolean hasUpdates = false;
 
@@ -264,7 +260,6 @@ public class ItemJPAService implements ItemService {
         itemRepository.deleteById(itemId);
     }
 
-    @Transactional(readOnly = true)
     private void checkOwnership(Long realOwner, Long possibleOwner) {
         if (!Objects.equals(realOwner, possibleOwner)) {
             throw new SecurityException(
